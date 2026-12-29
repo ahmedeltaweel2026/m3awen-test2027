@@ -73,26 +73,26 @@
             <div class="order-2 md:order-3 flex flex-wrap items-center gap-1.5">
                 <button type="button" onclick="openMemoOrganizerModal()" class="bg-blue-900 hover:bg-blue-800 text-white px-2.5 py-1.5 rounded-lg border border-judicial-gold/70 text-xs font-extrabold cursor-pointer flex items-center gap-1 shadow" title="مُنظِّم مذكرة التصرف المحلي (محفوظ على جهازك فقط + مدقق إملائي ونحوي)">
                     <i class="fa-solid fa-file-signature text-judicial-gold"></i>
-                    <span class="hidden sm:inline">مُنظِّم المذكرة</span>
+                    <span class="inline text-[10px] sm:text-xs">مُنظِّم المذكرة</span>
                 </button>
                 <button type="button" onclick="openAiAcademyModal('rag')" class="bg-judicial-800 hover:bg-judicial-700 text-judicial-gold px-2.5 py-1.5 rounded-lg border border-judicial-gold text-xs font-extrabold cursor-pointer flex items-center gap-1 shadow" title="اسأل المعاون بالمصادر + حقائب حديثي التعيين + محاكي التحقيق">
                     <i class="fa-solid fa-graduation-cap text-emerald-400"></i>
-                    <span class="hidden sm:inline">المعاون الذكي</span>
+                    <span class="inline text-[10px] sm:text-xs">المعاون الذكي</span>
                 </button>
                 <button type="button" onclick="openJudicialToolsModal()" class="bg-emerald-800 hover:bg-emerald-700 text-white px-2.5 py-1.5 rounded-lg border border-emerald-400/70 text-xs font-extrabold cursor-pointer flex items-center gap-1 shadow" title="الأدوات القضائية التفاعلية وشجرة القرار والمواعيد">
                     <i class="fa-solid fa-wand-magic-sparkles text-judicial-gold"></i>
-                    <span class="hidden lg:inline">الأدوات التفاعلية</span>
+                    <span class="inline text-[10px] sm:text-xs">الأدوات التفاعلية</span>
                 </button>
                 <button type="button" onclick="openTacticsModal()" class="bg-amber-900/90 hover:bg-amber-800 text-judicial-gold px-2.5 py-1.5 rounded-lg border border-judicial-gold/70 text-xs font-extrabold cursor-pointer flex items-center gap-1 shadow" title="مُسعِف الجلسة وسلسلة الدفوع والحيل القانونية">
                     <i class="fa-solid fa-shield-halved"></i>
-                    <span class="hidden lg:inline">طوارئ التحقيق</span>
+                    <span class="inline text-[10px] sm:text-xs">طوارئ التحقيق</span>
                 </button>
                 <button type="button" onclick="openMemberAuthModal()" class="bg-judicial-800 text-white px-2.5 py-1.5 rounded-lg border border-judicial-gold/50 text-xs font-bold cursor-pointer flex items-center gap-1.5">
                     <i class="fa-solid fa-user-shield text-judicial-gold"></i>
                     <span id="memberTopText">دخول / تسجيل</span>
                 </button>
                 <button type="button" onclick="openContributeModal()" class="bg-judicial-gold text-judicial-950 font-extrabold px-2.5 py-1.5 rounded-lg text-xs shadow cursor-pointer flex items-center gap-1">
-                    <i class="fa-solid fa-pen-fancy"></i> <span class="hidden sm:inline">مساهمة</span>
+                    <i class="fa-solid fa-pen-fancy"></i> <span class="inline text-[10px] sm:text-xs">مساهمة</span>
                 </button>
                 <button type="button" onclick="toggleModal('basketModal')" class="bg-judicial-800 text-white px-2.5 py-1.5 rounded-lg text-xs cursor-pointer flex items-center gap-1" title="المسودة القضائية">
                     <i class="fa-solid fa-briefcase text-judicial-gold"></i>
@@ -583,6 +583,7 @@
                 <button type="button" onclick="switchAdminView('adm-logs')" id="admBtn-logs" class="adm-nav-btn bg-white px-3 py-1.5 rounded border cursor-pointer">6. النسخ الاحتياطي</button>
                 <button type="button" onclick="switchAdminView('adm-patch')" id="admBtn-patch" class="adm-nav-btn bg-emerald-700 text-white px-3 py-1.5 rounded border cursor-pointer shadow">⚡ 7. استيراد رقعة سحابية (Cloud Patch)</button>
                 <button type="button" onclick="switchAdminView('adm-content'); renderContentManager()" id="admBtn-content" class="adm-nav-btn bg-judicial-gold text-judicial-950 px-3 py-1.5 rounded border cursor-pointer shadow">🗂️ 8. إدارة كل المحتوى</button>
+                <button type="button" onclick="switchAdminView('adm-ai'); renderAiManager()" id="admBtn-ai" class="adm-nav-btn bg-emerald-800 text-white px-3 py-1.5 rounded border cursor-pointer shadow">🤖 9. إدارة الذكاء والمذكرة والأدوات</button>
             </div>
             <div class="p-4 overflow-y-auto flex-1 custom-scroll" id="adminViewsContainer">
                 <div id="adm-exec" class="adm-view hidden"></div>
@@ -648,6 +649,7 @@
                 </div>
                 <div id="adm-QuickAdd" class="adm-view hidden space-y-4 text-xs"></div>
                 <div id="adm-content" class="adm-view hidden text-xs"></div>
+                <div id="adm-ai" class="adm-view hidden text-xs"></div>
                 <div id="adm-pending" class="adm-view hidden"><div id="pendingListContainer" class="space-y-2"></div></div>
                 <div id="adm-logs" class="adm-view hidden space-y-3 text-xs">
                     <div class="p-3 bg-emerald-50 border border-emerald-300 rounded flex gap-2">
