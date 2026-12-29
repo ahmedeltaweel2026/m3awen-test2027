@@ -195,6 +195,7 @@ function createBlankMemo() {
         mode: "majaza",
         personalInterest: false,
         complainant: "",
+        grade: "وكيل النيابة",
         extraMaskNames: "",
         accused: [{ name: "", job: "", nid: "", work: "", retired: false }],
         s: {},
@@ -736,6 +737,12 @@ function renderMemoEditorPane() {
         </div>
     </details>`).join("")}
 
+    <div class="flex flex-wrap items-center gap-2 pt-2">
+        <label class="text-xs font-bold">درجة العضو للإمضاء:</label>
+        <select onchange="memoSetField('grade', this.value)" class="border rounded-lg px-2 py-2 text-xs font-bold bg-white">
+            ${["معاون النيابة","وكيل النيابة","رئيس النيابة","الوكيل العام"].map(g => `<option value="${g}" ${((m.grade || "وكيل النيابة") === g) ? "selected" : ""}>${g}</option>`).join("")}
+        </select>
+    </div>
     <div class="flex flex-wrap justify-between items-center gap-2 pt-2">
         <div class="flex flex-wrap gap-2">
             <button type="button" onclick="memoExportWord()" class="bg-blue-800 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-xs font-bold shadow cursor-pointer"><i class="fa-solid fa-file-word ml-1"></i> تصدير المذكرة Word رسمي</button>
@@ -1182,7 +1189,7 @@ function buildFullMemoPlainText(m) {
         .map(s => (m.s[s.k] || "").trim() ? `${s.t}\n${m.s[s.k].trim()}` : "")
         .filter(Boolean)
         .join("\n\n");
-    return `${head}\n\n${body}`;
+    return `${head}\n\n${body}\n\nتحريراً في .../.../...\n${m.grade || "وكيل النيابة"}`;
 }
 
 window.memoCopyFull = function() {
@@ -1211,7 +1218,7 @@ window.memoExportWord = function() {
             <h3 style="font-size:16pt; font-weight:bold; color:#0B132B; margin-top:16px; margin-bottom:6px;">${escHtml(s.t)}</h3>
             <p style="margin-top:0; text-align:justify;">${escHtml(m.s[s.k].trim()).replace(/\n/g, "<br>")}</p>
         ` : "").join("")}
-        <div style="margin-top:36px; text-align:left; font-weight:bold;">عضو النيابة المحقق<br>........................</div>
+        <div style="margin-top:36px; text-align:left; font-weight:bold;">تحريراً في .../.../...<br>${escHtml(m.grade || "وكيل النيابة")}</div>
     </body></html>`;
 
     const blob = new Blob(["\ufeff", html], { type: "application/msword" });
