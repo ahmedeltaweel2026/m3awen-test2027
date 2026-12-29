@@ -582,6 +582,7 @@
                 <button type="button" onclick="switchAdminView('adm-pending')" id="admBtn-pending" class="adm-nav-btn bg-white px-3 py-1.5 rounded border cursor-pointer">5. المساهمات (<span id="pendingCountBadge">0</span>)</button>
                 <button type="button" onclick="switchAdminView('adm-logs')" id="admBtn-logs" class="adm-nav-btn bg-white px-3 py-1.5 rounded border cursor-pointer">6. النسخ الاحتياطي</button>
                 <button type="button" onclick="switchAdminView('adm-patch')" id="admBtn-patch" class="adm-nav-btn bg-emerald-700 text-white px-3 py-1.5 rounded border cursor-pointer shadow">⚡ 7. استيراد رقعة سحابية (Cloud Patch)</button>
+                <button type="button" onclick="switchAdminView('adm-content'); renderContentManager()" id="admBtn-content" class="adm-nav-btn bg-judicial-gold text-judicial-950 px-3 py-1.5 rounded border cursor-pointer shadow">🗂️ 8. إدارة كل المحتوى</button>
             </div>
             <div class="p-4 overflow-y-auto flex-1 custom-scroll" id="adminViewsContainer">
                 <div id="adm-exec" class="adm-view hidden"></div>
@@ -646,6 +647,7 @@
                     <div><button type="button" onclick="saveBrandingSettings()" class="bg-judicial-900 text-judicial-gold px-5 py-2 rounded font-bold shadow cursor-pointer">حفظ كافة الإعدادات سحابياً</button></div>
                 </div>
                 <div id="adm-QuickAdd" class="adm-view hidden space-y-4 text-xs"></div>
+                <div id="adm-content" class="adm-view hidden text-xs"></div>
                 <div id="adm-pending" class="adm-view hidden"><div id="pendingListContainer" class="space-y-2"></div></div>
                 <div id="adm-logs" class="adm-view hidden space-y-3 text-xs">
                     <div class="p-3 bg-emerald-50 border border-emerald-300 rounded flex gap-2">

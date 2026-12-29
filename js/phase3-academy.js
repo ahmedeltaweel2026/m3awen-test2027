@@ -210,8 +210,21 @@ window.p3BasketLastRagAnswer = () => { if (window.__p3LastRagAnswer && window.ad
 // ==========================================
 // 2. حقائب التحقيق الجاهزة بالقطاع + مُخطط التحقيق الذكي بالـ AI
 // ==========================================
+function checklistPacks() {
+    const list = (window.getPlatformDb && window.getPlatformDb().checklists) || [];
+    const arr = v => Array.isArray(v) ? v : String(v || "").split("\n").map(x => x.trim()).filter(Boolean);
+    if (!list.length) return INVESTIGATION_PACKS;
+    return list.map(c => ({
+        id: c.id, icon: "🎒", sector: c.sector || c.title, title: c.title,
+        governingLaw: c.sector || "قوائم الفحص والتحقيق الأصلية بالمنصة",
+        firstDayDocs: arr(c.docs), witnessQuestions: arr(c.witness_q),
+        accusedQuestions: arr(c.accused_q), expectedDefenses: arr(c.defenses || c.tips),
+        pitfallsAlert: arr(c.tips).join(" ") || "من قوائم الفحص والتحقيق الأصلية بالمنصة."
+    }));
+}
 function renderPacksTabHtml() {
-    const pack = INVESTIGATION_PACKS.find(p => p.id === selectedPackId) || INVESTIGATION_PACKS[0];
+    const packs = checklistPacks();
+    const pack = packs.find(p => p.id === selectedPackId) || packs[0];
     return `
     <div class="space-y-4">
         <div class="bg-slate-100 rounded-xl p-3 border space-y-2">
@@ -226,7 +239,7 @@ function renderPacksTabHtml() {
         <div>
             <div class="font-bold text-xs text-judicial-900 mb-2">🎒 أو اختر حقيبة تحقيق نموذجية جاهزة (تعمل فوراً بدون إنترنت — مصممة خصيصاً لحديثي التعيين):</div>
             <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-                ${INVESTIGATION_PACKS.map(p => `
+                ${packs.map(p => `
                     <button type="button" onclick="p3SelectPack('${p.id}')" class="p-2.5 rounded-xl border text-center cursor-pointer transition ${p.id === pack.id ? "bg-judicial-900 text-judicial-gold border-judicial-gold shadow font-extrabold" : "bg-white text-slate-700 hover:border-judicial-gold/60 font-bold"}">
                         <div class="text-xl mb-1">${p.icon}</div>
                         <div class="text-[11px] leading-tight">${escHtml(p.sector)}</div>
@@ -282,8 +295,8 @@ function formatPackText(p) {
     return `${p.title}\nالتشريع الحاكم: ${p.governingLaw}\n\nأولاً - المستندات المطلوب طلبها:\n- ${p.firstDayDocs.join("\n- ")}\n\nثانياً - أسئلة الشهود والفاحصين:\n- ${p.witnessQuestions.join("\n- ")}\n\nثالثاً - أسئلة مواجهة المتهم:\n- ${p.accusedQuestions.join("\n- ")}\n\nرابعاً - الدفوع المتوقعة وحسمها:\n- ${p.expectedDefenses.join("\n- ")}\n\nتنبيه المآخذ:\n${p.pitfallsAlert}`;
 }
 
-window.p3CopyFullPack = id => { const p = INVESTIGATION_PACKS.find(x => x.id === id); if (p) copyPlain(formatPackText(p), "✅ تم نسخ حقيبة التحقيق كاملة!"); };
-window.p3BasketFullPack = id => { const p = INVESTIGATION_PACKS.find(x => x.id === id); if (p && window.addToBasket) window.addToBasket(p.title, formatPackText(p)); };
+window.p3CopyFullPack = id => { const p = checklistPacks().find(x => x.id === id); if (p) copyPlain(formatPackText(p), "✅ تم نسخ حقيبة التحقيق كاملة!"); };
+window.p3BasketFullPack = id => { const p = checklistPacks().find(x => x.id === id); if (p && window.addToBasket) window.addToBasket(p.title, formatPackText(p)); };
 
 window.p3GenerateAiInvestigationPlan = async function() {
     const raw = document.getElementById("p3CustomCasePlanInput")?.value.trim() || "";
