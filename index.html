@@ -496,6 +496,21 @@
                 <input type="text" id="login_username" autocomplete="off" placeholder="اسم المستخدم" class="w-full border rounded p-2 text-sm">
                 <input type="password" id="login_pin" onkeyup="if(event.key==='Enter') submitMemberLogin()" placeholder="كلمة المرور" class="w-full border rounded p-2 text-sm">
                 <button type="button" onclick="submitMemberLogin()" class="w-full bg-judicial-900 text-judicial-gold py-2 rounded font-bold shadow cursor-pointer">دخول</button>
+                <div class="border-t pt-3 space-y-2">
+                    <p class="text-xs font-bold text-judicial-900 text-center">دخول الأدمن</p>
+                    <input type="text" id="admin_login_username" placeholder="اسم مستخدم الأدمن" class="w-full border rounded p-2 text-sm">
+                    <input type="password" id="admin_login_password" placeholder="كلمة سر الأدمن" class="w-full border rounded p-2 text-sm">
+                    <button type="button" onclick="adminUsernameLogin()" class="w-full bg-emerald-700 text-white py-2 rounded font-bold shadow cursor-pointer">دخول الأدمن</button>
+                    <details class="text-xs">
+                        <summary class="cursor-pointer font-bold text-judicial-900 text-center">أول مرة؟ عيّن اسم المستخدم وكلمة السر</summary>
+                        <div class="space-y-2 mt-2">
+                            <input type="email" id="admin_setup_email" placeholder="إيميل الأدمن المسجل" class="w-full border rounded p-2 text-sm">
+                            <button type="button" onclick="requestAdminCode()" class="w-full bg-amber-600 text-white py-2 rounded font-bold shadow cursor-pointer">ابعتلي كود تأكيد بالإيميل</button>
+                            <input type="text" id="admin_setup_code" inputmode="numeric" placeholder="كود التأكيد" class="w-full border rounded p-2 text-sm">
+                            <button type="button" onclick="setAdminPassword()" class="w-full bg-judicial-900 text-judicial-gold py-2 rounded font-bold shadow cursor-pointer">حفظ اسم المستخدم وكلمة السر</button>
+                        </div>
+                    </details>
+                </div>
             </div>
             <div id="formMemberRegister" class="p-4 space-y-2.5 hidden text-xs max-h-[75vh] overflow-y-auto custom-scroll">
                 <div>
