@@ -1,5 +1,7 @@
 // api/gemini.js — بوابة الذكاء الاصطناعي المجانية لمنصة «المُـعَـاوِن» (Vercel Hobby Serverless)
-// تعمل بالطبقة المجانية من Google AI Studio (GEMINI_API_KEY) أو بالمفتاح الشخصي المجاني للعضو (BYOK)
+// Gemini هو الأساسي، وعند الزحمة أو نفاد الحصة تنتقل تلقائياً لبدائل مجانية:
+// Groq ثم Cloudflare Workers AI ثم OpenRouter ثم SambaNova.
+// المفاتيح كلها في متغيرات بيئة Vercel فقط، ولا تظهر أبداً في المتصفح.
 
 const TEXT_MODELS = [
     process.env.GEMINI_MODEL,
@@ -65,6 +67,101 @@ function setCached(key, value) {
     RESPONSE_CACHE.set(key, { ts: Date.now(), value });
 }
 
+function env(name) {
+    return String(process.env[name] || "").trim();
+}
+
+// البدائل المجانية مرتبة بالأفضلية. كلها واجهات متوافقة مع OpenAI Chat Completions.
+// النماذج قابلة للتغيير من متغيرات البيئة دون تعديل الكود.
+function fallbackProviders() {
+    const providers = [];
+    if (env("GROQ_API_KEY")) {
+        providers.push({
+            name: "groq",
+            url: "https://api.groq.com/openai/v1/chat/completions",
+            key: env("GROQ_API_KEY"),
+            models: [env("GROQ_MODEL") || "qwen/qwen3.8-27b", "openai/gpt-oss-120b"]
+        });
+    }
+    if (env("CLOUDFLARE_API_TOKEN") && env("CLOUDFLARE_ACCOUNT_ID")) {
+        providers.push({
+            name: "cloudflare",
+            url: `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(env("CLOUDFLARE_ACCOUNT_ID"))}/ai/v1/chat/completions`,
+            key: env("CLOUDFLARE_API_TOKEN"),
+            models: [env("CLOUDFLARE_MODEL") || "@cf/google/gemma-4-26b-a4b-it", "@cf/openai/gpt-oss-120b"]
+        });
+    }
+    if (env("OPENROUTER_API_KEY")) {
+        providers.push({
+            name: "openrouter",
+            url: "https://openrouter.ai/api/v1/chat/completions",
+            key: env("OPENROUTER_API_KEY"),
+            // openrouter/free يختار نموذجاً مجانياً فقط، فلا يمكن أن يتحول لمدفوع
+            models: [env("OPENROUTER_MODEL") || "openrouter/free"]
+        });
+    }
+    if (env("SAMBANOVA_API_KEY")) {
+        providers.push({
+            name: "sambanova",
+            url: "https://api.sambanova.ai/v1/chat/completions",
+            key: env("SAMBANOVA_API_KEY"),
+            models: [env("SAMBANOVA_MODEL") || "gemma-4-31B-it", "gpt-oss-120b"]
+        });
+    }
+    return providers;
+}
+
+async function fetchWithTimeout(url, options, timeoutMs = 25_000) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+        return await fetch(url, { ...options, signal: controller.signal });
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+// يجرب البدائل المجانية بالترتيب، ويرجع أول رد ناجح أو null
+async function callFallbackProviders({ systemInstruction, safePrompt, temperature, jsonMode }) {
+    const messages = [];
+    if (systemInstruction) messages.push({ role: "system", content: systemInstruction });
+    messages.push({ role: "user", content: safePrompt });
+
+    for (const provider of fallbackProviders()) {
+        for (const model of [...new Set(provider.models)]) {
+            try {
+                const payload = {
+                    model,
+                    messages,
+                    temperature,
+                    max_tokens: 4096
+                };
+                if (jsonMode) payload.response_format = { type: "json_object" };
+                const resp = await fetchWithTimeout(provider.url, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Authorization": `Bearer ${provider.key}`
+                    },
+                    body: JSON.stringify(payload)
+                });
+                const data = await resp.json().catch(() => ({}));
+                if (!resp.ok) continue;
+                const content = data.choices?.[0]?.message?.content;
+                const text = (typeof content === "string"
+                    ? content
+                    : Array.isArray(content) ? content.map(p => p.text || "").join("") : ""
+                ).trim();
+                if (text) return { text, model: `${provider.name}:${data.model || model}` };
+            } catch {
+                // مزود متعثر أو بطيء: ننتقل للتالي بدل إسقاط الطلب كله
+                continue;
+            }
+        }
+    }
+    return null;
+}
+
 module.exports = async function handler(req, res) {
     res.setHeader("Cache-Control", "no-store, max-age=0");
     res.setHeader("X-Content-Type-Options", "nosniff");
@@ -72,8 +169,9 @@ module.exports = async function handler(req, res) {
     if (req.method === "GET") {
         return res.status(200).json({
             ok: true,
-            configured: Boolean((process.env.GEMINI_API_KEY || "").trim()),
-            models: TEXT_MODELS
+            configured: Boolean(env("GEMINI_API_KEY")),
+            models: TEXT_MODELS,
+            fallbacks: fallbackProviders().map(p => p.name)
         });
     }
 
@@ -84,14 +182,6 @@ module.exports = async function handler(req, res) {
     const userKey = String(req.headers["x-user-gemini-key"] || "").trim();
     const platformKey = String(process.env.GEMINI_API_KEY || "").trim();
     const apiKey = userKey || platformKey;
-
-    if (!apiKey) {
-        return res.status(503).json({
-            ok: false,
-            code: "NO_API_KEY",
-            error: "مفتاح الذكاء الاصطناعي العام غير مضاف على السيرفر بعد. يمكنك وضع مفتاح Gemini المجاني الخاص بك من تبويب (الإعدادات والمفتاح المجاني) خلال 30 ثانية بدون بطاقة بنكية، أو إضافة GEMINI_API_KEY في إعدادات Vercel."
-        });
-    }
 
     let body = req.body;
     if (typeof body === "string") {
@@ -124,6 +214,14 @@ module.exports = async function handler(req, res) {
         if (cached) {
             return res.status(200).json({ ok: true, text: cached.text, model: cached.model, cached: true });
         }
+    }
+
+    if (!apiKey && (mediaBase64 || fallbackProviders().length === 0)) {
+        return res.status(503).json({
+            ok: false,
+            code: "NO_API_KEY",
+            error: "مفتاح الذكاء الاصطناعي العام غير مضاف على السيرفر بعد. يمكنك وضع مفتاح Gemini المجاني الخاص بك من تبويب (الإعدادات والمفتاح المجاني) خلال 30 ثانية بدون بطاقة بنكية، أو إضافة GEMINI_API_KEY في إعدادات Vercel."
+        });
     }
 
     // تطبيق ترشيد الاستخدام على المفتاح العام فقط
@@ -165,10 +263,10 @@ module.exports = async function handler(req, res) {
     let lastError = "تعذر الاتصال بخدمة Gemini حالياً.";
     let lastStatus = 502;
 
-    for (const model of modelsToTry) {
+    for (const model of apiKey ? modelsToTry : []) {
         try {
             const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-            const resp = await fetch(url, {
+            const resp = await fetchWithTimeout(url, {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
@@ -200,7 +298,11 @@ module.exports = async function handler(req, res) {
             lastStatus = resp.status;
             const apiMsg = data?.error?.message || `HTTP ${resp.status}`;
             if (resp.status === 400 && /API key not valid/i.test(apiMsg)) {
-                return res.status(401).json({ ok: false, code: "INVALID_KEY", error: "مفتاح Gemini المُدخل غير صالح. يرجى التأكد من نسخه كاملاً من Google AI Studio." });
+                if (userKey) {
+                    return res.status(401).json({ ok: false, code: "INVALID_KEY", error: "مفتاح Gemini المُدخل غير صالح. يرجى التأكد من نسخه كاملاً من Google AI Studio." });
+                }
+                lastError = apiMsg;
+                break;
             }
             if (resp.status === 429) {
                 lastError = "الحصة المجانية المؤقتة للنموذج ممتلئة حالياً (429). انتظر دقيقة أو استخدم مفتاحك الشخصي المجاني.";
@@ -211,9 +313,30 @@ module.exports = async function handler(req, res) {
                 continue;
             }
             lastError = apiMsg;
-            break;
+            continue;
         } catch (err) {
             lastError = err?.message || "خطأ في الشبكة أثناء الاتصال بـ Gemini.";
+        }
+    }
+
+    // Gemini مزدحم أو حصته خلصت: جرّب البدائل المجانية قبل إعلان الفشل.
+    // لا نستخدمها مع مفتاح العضو الشخصي ولا مع الصوتيات والصور.
+    if (!userKey && !mediaBase64 && safePrompt) {
+        const fallback = await callFallbackProviders({
+            systemInstruction,
+            safePrompt,
+            temperature: generationConfig.temperature,
+            jsonMode
+        });
+        if (fallback) {
+            if (cacheKey) setCached(cacheKey, fallback);
+            return res.status(200).json({
+                ok: true,
+                text: fallback.text,
+                model: fallback.model,
+                usingPersonalKey: false,
+                remainingToday
+            });
         }
     }
 
