@@ -2,6 +2,8 @@
 // Gemini هو الأساسي، وعند الزحمة أو نفاد الحصة تنتقل تلقائياً لبدائل مجانية:
 // Groq ثم Cloudflare Workers AI ثم OpenRouter ثم SambaNova.
 // المفاتيح كلها في متغيرات بيئة Vercel فقط، ولا تظهر أبداً في المتصفح.
+// كل النماذج تقرأ نفس المرجع الموحد من Neon: دستور العمل + قالب المهمة + المصادر ذات الصلة.
+const { neonQuery } = require("./_neon");
 
 const TEXT_MODELS = [
     process.env.GEMINI_MODEL,
@@ -100,6 +102,24 @@ function fallbackProviders() {
             models: [env("OPENROUTER_MODEL") || "openrouter/free"]
         });
     }
+    if (env("REQUESTY_API_KEY")) {
+        providers.push({
+            name: "requesty",
+            url: "https://router.requesty.ai/v1/chat/completions",
+            key: env("REQUESTY_API_KEY"),
+            // Gemma لا يتدرب على البيانات عند Requesty، بخلاف نماذج NVIDIA المجانية عندهم
+            models: [env("REQUESTY_MODEL") || "google/gemma-4-31b-it"]
+        });
+    }
+    // Kilo يعمل بلا حساب (200 طلب/ساعة)، لكن نماذجه المجانية قد تسجل الأسئلة:
+    // لذلك يقتصر على الأسئلة العامة وخطط التحقيق المجهلة، لا المذكرات.
+    providers.push({
+        name: "kilo",
+        url: "https://ai-gateway.kilo.ai/api/v1/chat/completions",
+        key: env("KILO_API_KEY") || "anonymous",
+        models: [env("KILO_MODEL") || "kilo-auto/free"],
+        publicTasksOnly: true
+    });
     if (env("SAMBANOVA_API_KEY")) {
         providers.push({
             name: "sambanova",
@@ -122,12 +142,13 @@ async function fetchWithTimeout(url, options, timeoutMs = 25_000) {
 }
 
 // يجرب البدائل المجانية بالترتيب، ويرجع أول رد ناجح أو null
-async function callFallbackProviders({ systemInstruction, safePrompt, temperature, jsonMode }) {
+async function callFallbackProviders({ systemInstruction, safePrompt, temperature, jsonMode, task }) {
     const messages = [];
     if (systemInstruction) messages.push({ role: "system", content: systemInstruction });
     messages.push({ role: "user", content: safePrompt });
 
     for (const provider of fallbackProviders()) {
+        if (provider.publicTasksOnly && !["rag", "plan"].includes(task)) continue;
         for (const model of [...new Set(provider.models)]) {
             try {
                 const payload = {
@@ -162,6 +183,34 @@ async function callFallbackProviders({ systemInstruction, safePrompt, temperatur
     return null;
 }
 
+// المرجع الموحد: دستور + قالب المهمة + أقرب المصادر من Neon، يسبق أي نموذج
+async function loadUnifiedReference(task, prompt) {
+    try {
+        const instructions = await neonQuery(
+            "select slug,title,content from public.ai_instructions where is_active and task_type in ('general',$1) order by priority",
+            [task]
+        );
+        if (!instructions) return "";
+        const tokens = [...new Set(String(prompt).replace(/[^\u0600-\u06FFa-zA-Z0-9 ]/g, " ").split(/\s+/).filter(w => w.length >= 4))].slice(0, 12);
+        let sources = [];
+        if (tokens.length) {
+            const conds = tokens.map((_, i) => `(title ilike $${i + 1} or body ilike $${i + 1})`).join(" or ");
+            sources = await neonQuery(
+                `select kind,title,body,citation from public.ai_sources where is_published and (${conds}) order by priority limit 6`,
+                tokens.map(t => `%${t}%`)
+            ) || [];
+        }
+        const parts = instructions.map(i => `[تعليمات: ${i.title}]\n${i.content}`);
+        if (sources.length) {
+            parts.push("المصادر المعتمدة من قاعدة مرجع المنصة (استشهد برقم المصدر بعد كل قاعدة):\n" +
+                sources.map((x, i) => `[مصدر ${i + 1}] (${x.kind}) ${x.title}\nالسند: ${x.citation}\n${String(x.body).slice(0, 2500)}`).join("\n\n---\n\n"));
+        }
+        return parts.join("\n\n");
+    } catch {
+        return "";
+    }
+}
+
 module.exports = async function handler(req, res) {
     res.setHeader("Cache-Control", "no-store, max-age=0");
     res.setHeader("X-Content-Type-Options", "nosniff");
@@ -191,7 +240,9 @@ module.exports = async function handler(req, res) {
 
     const task = String(body.task || "rag");
     const rawPrompt = String(body.prompt || "").trim();
-    const systemInstruction = String(body.systemInstruction || "").trim();
+    const clientInstruction = String(body.systemInstruction || "").trim();
+    const reference = ["transcribe", "proofread"].includes(task) ? "" : await loadUnifiedReference(task, rawPrompt);
+    const systemInstruction = [reference, clientInstruction].filter(Boolean).join("\n\n");
     const jsonMode = Boolean(body.jsonMode);
     const mediaBase64 = body.mediaBase64 ? String(body.mediaBase64) : null;
     const mediaMimeType = body.mediaMimeType ? String(body.mediaMimeType) : null;
@@ -326,7 +377,8 @@ module.exports = async function handler(req, res) {
             systemInstruction,
             safePrompt,
             temperature: generationConfig.temperature,
-            jsonMode
+            jsonMode,
+            task
         });
         if (fallback) {
             if (cacheKey) setCached(cacheKey, fallback);
