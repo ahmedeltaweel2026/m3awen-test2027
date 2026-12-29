@@ -155,7 +155,7 @@ async function callFallbackProviders({ systemInstruction, safePrompt, temperatur
                     model,
                     messages,
                     temperature,
-                    max_tokens: 4096
+                    max_tokens: 2048
                 };
                 if (jsonMode) payload.response_format = { type: "json_object" };
                 const resp = await fetchWithTimeout(provider.url, {
@@ -165,7 +165,7 @@ async function callFallbackProviders({ systemInstruction, safePrompt, temperatur
                         "Authorization": `Bearer ${provider.key}`
                     },
                     body: JSON.stringify(payload)
-                });
+                }, 12_000);
                 const data = await resp.json().catch(() => ({}));
                 if (!resp.ok) continue;
                 const content = data.choices?.[0]?.message?.content;
@@ -296,7 +296,7 @@ module.exports = async function handler(req, res) {
 
     const generationConfig = {
         temperature: typeof body.temperature === "number" ? body.temperature : (task === "rag" || task === "proofread" ? 0.15 : 0.35),
-        maxOutputTokens: task === "transcribe" ? 8192 : 4096
+        maxOutputTokens: task === "transcribe" ? 8192 : 2048
     };
     if (jsonMode) {
         generationConfig.responseMimeType = "application/json";
@@ -324,7 +324,7 @@ module.exports = async function handler(req, res) {
                     "x-goog-api-key": apiKey
                 },
                 body: JSON.stringify(payload)
-            });
+            }, 20_000);
 
             const data = await resp.json().catch(() => ({}));
             if (resp.ok) {
@@ -367,6 +367,8 @@ module.exports = async function handler(req, res) {
             continue;
         } catch (err) {
             lastError = err?.message || "خطأ في الشبكة أثناء الاتصال بـ Gemini.";
+            // مهلة النموذج الأول تعني الانتقال للبدائل فوراً بدل حرق وقت الدالة
+            if (err?.name === "AbortError") break;
         }
     }
 
