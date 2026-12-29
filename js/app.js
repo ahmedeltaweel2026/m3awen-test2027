@@ -1309,7 +1309,7 @@ window.submitMemberLogin = async function() {
     if (f.status === 'pending') return alert("حسابك قيد المراجعة والاعتماد.");
     if (f.status === 'blocked') return alert("تم إيقاف الحساب.");
     currentUser = f;
-    sessionStorage.setItem("moawen_v12_uid", f.id);
+    sessionStorage.setItem("moawen_v12_uid", f.id); sessionStorage.setItem("admin_username", username); sessionStorage.setItem("admin_password", password);
     toggleModal('memberAuthModal');
     sendPresenceHeartbeat();
     refreshAllUI();
@@ -1342,7 +1342,7 @@ window.adminUsernameLogin = async function() {
     const f = db.members.find(m => m.role === 'super_admin');
     if (!f) return alert("تعذر العثور على حساب الأدمن.");
     currentUser = f;
-    sessionStorage.setItem("moawen_v12_uid", f.id);
+    sessionStorage.setItem("moawen_v12_uid", f.id); sessionStorage.setItem("admin_username", username); sessionStorage.setItem("admin_password", password);
     toggleModal('memberAuthModal');
     refreshAllUI();
     alert("مرحباً بمعاليكم، تم دخول الأدمن بنجاح.");
@@ -1866,4 +1866,65 @@ window.contentMgrTransfer = async function(i, target) {
     db[target].unshift(item);
     await persistState("نقل عنصر", contentMgrKey + " -> " + target, item?.title || "");
     renderContentManager();
+};
+
+// ===== إدارة المعاون الذكي ومنظم المذكرة والأدوات (تعليمات ومصادر Neon) =====
+let aiMgrTable = "instructions", aiMgrRows = [];
+async function aiMgrCall(action, extra = {}) {
+    let username = sessionStorage.getItem("admin_username"), password = sessionStorage.getItem("admin_password");
+    if (!username || !password) {
+        username = prompt("اسم مستخدم الأدمن:"); password = prompt("كلمة سر الأدمن:");
+        if (!username || !password) return null;
+        sessionStorage.setItem("admin_username", username); sessionStorage.setItem("admin_password", password);
+    }
+    const r = await fetch("/api/admin-content", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, table: aiMgrTable, username, password, ...extra }) });
+    const d = await r.json().catch(() => ({}));
+    if (!d.ok) { sessionStorage.removeItem("admin_password"); alert(d.error || "تعذر التنفيذ."); return null; }
+    return d;
+}
+window.renderAiManager = async function(table) {
+    if (table) aiMgrTable = table;
+    const box = document.getElementById('adm-ai');
+    if (!box) return;
+    box.innerHTML = '<p class="text-center py-6 font-bold">جاري التحميل...</p>';
+    const d = await aiMgrCall("list");
+    if (!d) { box.innerHTML = '<p class="text-center py-6">تعذر التحميل. افتح التبويب تاني واكتب بيانات الأدمن.</p>'; return; }
+    aiMgrRows = d.rows || [];
+    box.innerHTML = `
+      <div class="flex flex-wrap gap-1.5 mb-3">
+        <button type="button" onclick="renderAiManager('instructions')" class="px-3 py-1.5 rounded border font-bold cursor-pointer ${aiMgrTable==='instructions'?'bg-judicial-900 text-judicial-gold':'bg-white'}">تعليمات الذكاء والمذكرة والأسئلة</button>
+        <button type="button" onclick="renderAiManager('sources')" class="px-3 py-1.5 rounded border font-bold cursor-pointer ${aiMgrTable==='sources'?'bg-judicial-900 text-judicial-gold':'bg-white'}">مصادر المعاون والأدوات والحقائب</button>
+        <button type="button" onclick="aiMgrEdit(-1)" class="bg-emerald-600 text-white px-3 py-1.5 rounded font-bold cursor-pointer">+ إضافة</button>
+      </div>
+      <div class="space-y-1.5">${aiMgrRows.map((r,i)=>`
+        <div class="flex flex-wrap items-center gap-1.5 border rounded p-2 bg-white">
+          <span class="flex-1 font-bold">${escapeHTML(r.title || "")} <span class="text-slate-400 font-normal">(${escapeHTML(r.kind || "")})</span></span>
+          <button type="button" onclick="aiMgrEdit(${i})" class="bg-amber-500 text-white px-2 py-1 rounded cursor-pointer">تعديل</button>
+          <button type="button" onclick="aiMgrDelete(${r.id})" class="bg-red-600 text-white px-2 py-1 rounded cursor-pointer">حذف</button>
+        </div>`).join("")}</div>
+      <div id="aiMgrEditor" class="mt-3"></div>`;
+};
+window.aiMgrEdit = function(i) {
+    const r = i >= 0 ? aiMgrRows[i] : { slug: "", kind: "", title: "", content: "", priority: 0 };
+    document.getElementById('aiMgrEditor').innerHTML = `<div class="border-2 border-judicial-gold rounded-xl p-3 bg-amber-50 space-y-2">
+      <div class="grid grid-cols-2 gap-2">
+        <input id="aiMgrSlug" value="${escapeHTML(r.slug || "")}" placeholder="المعرف slug" class="border rounded p-2">
+        <input id="aiMgrKind" value="${escapeHTML(r.kind || "")}" placeholder="النوع/القسم" class="border rounded p-2">
+        <input id="aiMgrTitle" value="${escapeHTML(r.title || "")}" placeholder="العنوان" class="border rounded p-2 col-span-2">
+      </div>
+      <textarea id="aiMgrContent" rows="12" class="w-full border rounded p-2 leading-relaxed">${escapeHTML(r.content || "")}</textarea>
+      <button type="button" onclick="aiMgrSave(${i})" class="bg-judicial-900 text-judicial-gold px-4 py-2 rounded font-bold cursor-pointer">حفظ</button></div>`;
+};
+window.aiMgrSave = async function(i) {
+    const row = { id: i >= 0 ? aiMgrRows[i].id : null,
+        slug: document.getElementById('aiMgrSlug').value.trim(),
+        kind: document.getElementById('aiMgrKind').value.trim(),
+        title: document.getElementById('aiMgrTitle').value.trim(),
+        content: document.getElementById('aiMgrContent').value, priority: i >= 0 ? aiMgrRows[i].priority : 0 };
+    if (await aiMgrCall("save", { row })) renderAiManager();
+};
+window.aiMgrDelete = async function(id) {
+    if (!confirm("حذف هذا العنصر نهائياً؟")) return;
+    if (await aiMgrCall("delete", { id })) renderAiManager();
 };
