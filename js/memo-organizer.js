@@ -1184,9 +1184,10 @@ window.memoDismissAiSuggestion = function(idx) {
 // التصدير إلى Word رسمي والنسخ والقضية التدريبية
 // ==========================================
 function buildFullMemoPlainText(m) {
-    const head = `النيابة الإدارية${m.office ? " — " + m.office : ""}\nمذكرة بالرأي في القضية رقم (${m.caseNo || "..."}) لسنة ${m.year || "2026"}`;
+    const head = `النيابة الإدارية${m.office ? " — " + m.office : ""}\nمذكرة القضية رقم (${m.caseNo || "..."}) لسنة ${m.year || "2026"}`;
+    const stripHeadings = t => t.split("\n").filter(l => !/^\s*(أولاً|ثانياً|ثالثاً|رابعاً|خامساً|سادساً|سابعاً)\s*:/.test(l)).join("\n").trim();
     const body = MEMO_SECTIONS
-        .map(s => (m.s[s.k] || "").trim() ? `${s.t}\n${m.s[s.k].trim()}` : "")
+        .map(s => stripHeadings((m.s[s.k] || "").trim()))
         .filter(Boolean)
         .join("\n\n");
     return `${head}\n\n${body}\n\nتحريراً في .../.../...\n${m.grade || "وكيل النيابة"}`;
@@ -1212,11 +1213,10 @@ window.memoExportWord = function() {
     <body style="font-family:'Traditional Arabic','Amiri',serif; font-size:16pt; direction:rtl; text-align:right; line-height:1.85; padding:24px;">
         <div style="text-align:center; border-bottom:2px solid #0B132B; padding-bottom:10px; margin-bottom:18px;">
             <div style="font-size:18pt; font-weight:bold;">هيئة النيابة الإدارية${m.office ? " — " + escHtml(m.office) : ""}</div>
-            <div style="font-size:16pt; font-weight:bold; margin-top:4px;">مذكرة بالرأي في القضية رقم (${escHtml(m.caseNo || "...")}) لسنة ${escHtml(m.year || "2026")}</div>
+            <div style="font-size:16pt; font-weight:bold; margin-top:4px;">مذكرة القضية رقم (${escHtml(m.caseNo || "...")}) لسنة ${escHtml(m.year || "2026")}</div>
         </div>
         ${MEMO_SECTIONS.map(s => (m.s[s.k] || "").trim() ? `
-            <h3 style="font-size:16pt; font-weight:bold; color:#0B132B; margin-top:16px; margin-bottom:6px;">${escHtml(s.t)}</h3>
-            <p style="margin-top:0; text-align:justify;">${escHtml(m.s[s.k].trim()).replace(/\n/g, "<br>")}</p>
+            <p style="margin-top:0; text-align:justify;">${escHtml((m.s[s.k] || "").trim().split("\n").filter(l => !/^\s*(أولاً|ثانياً|ثالثاً|رابعاً|خامساً|سادساً|سابعاً)\s*:/.test(l)).join("\n")).replace(/\n/g, "<br>")}</p>
         ` : "").join("")}
         <div style="margin-top:36px; text-align:left; font-weight:bold;">تحريراً في .../.../...<br>${escHtml(m.grade || "وكيل النيابة")}</div>
     </body></html>`;
