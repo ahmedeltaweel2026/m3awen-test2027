@@ -1785,3 +1785,85 @@ window.addEventListener('DOMContentLoaded', () => {
     renderBasket();
     initCloudSync();
 });
+
+// ===== إدارة كل المحتوى: إضافة/تعديل/حذف/نقل/ترتيب =====
+window.getPlatformDb = () => db;
+const CONTENT_COLLECTIONS = [
+    ["library","المكتبة والمؤلفات"],["jurisdictions","البوصلة والمبادئ"],["defenses","الحيثيات والدفوع"],
+    ["checklists","قوائم الفحص والتحقيق"],["forms","النماذج والمآخذ"],["qayds","القيود والأوصاف"],
+    ["tacticsSeries","سلسلة الدفوع والحيل"],["workflowStages","محطات مسار القضية"],["members","الأعضاء"]
+];
+let contentMgrKey = "checklists";
+window.renderContentManager = function(key) {
+    if (key) contentMgrKey = key;
+    const box = document.getElementById('adm-content');
+    if (!box) return;
+    const items = Array.isArray(db[contentMgrKey]) ? db[contentMgrKey] : [];
+    const titleOf = x => x?.title || x?.name || x?.label || x?.qayd || x?.id || "بدون عنوان";
+    box.innerHTML = `
+      <div class="flex flex-wrap gap-1.5 mb-3">${CONTENT_COLLECTIONS.map(([k,t]) =>
+        `<button type="button" onclick="renderContentManager('${k}')" class="px-2.5 py-1.5 rounded border font-bold cursor-pointer ${k===contentMgrKey?'bg-judicial-900 text-judicial-gold':'bg-white'}">${t} (${(db[k]||[]).length})</button>`).join("")}</div>
+      <div class="flex gap-2 mb-3">
+        <input id="contentMgrSearch" placeholder="ابحث بالعنوان..." class="flex-1 border rounded p-2" oninput="renderContentManager()">
+        <button type="button" onclick="contentMgrAdd()" class="bg-emerald-600 text-white px-4 py-2 rounded font-bold cursor-pointer">+ إضافة عنصر</button>
+      </div>
+      <div class="space-y-1.5">${items.map((x,i)=>`
+        <div class="content-mgr-row flex flex-wrap items-center gap-1.5 border rounded p-2 bg-white" data-title="${escapeHTML(String(titleOf(x)).toLowerCase())}">
+          <span class="flex-1 font-bold">${i+1}. ${escapeHTML(String(titleOf(x)))}</span>
+          <button type="button" onclick="contentMgrEdit(${i})" class="bg-amber-500 text-white px-2 py-1 rounded cursor-pointer">تعديل</button>
+          <button type="button" onclick="contentMgrMove(${i},-1)" class="bg-slate-200 px-2 py-1 rounded cursor-pointer">↑</button>
+          <button type="button" onclick="contentMgrMove(${i},1)" class="bg-slate-200 px-2 py-1 rounded cursor-pointer">↓</button>
+          <select onchange="contentMgrTransfer(${i},this.value)" class="border rounded px-1 py-1"><option value="">نقل إلى...</option>${CONTENT_COLLECTIONS.filter(([k])=>k!==contentMgrKey).map(([k,t])=>`<option value="${k}">${t}</option>`).join("")}</select>
+          <button type="button" onclick="contentMgrDelete(${i})" class="bg-red-600 text-white px-2 py-1 rounded cursor-pointer">حذف</button>
+        </div>`).join("") || '<p class="text-center text-slate-400 py-6">لا عناصر هنا بعد.</p>'}</div>
+      <div id="contentMgrEditor" class="mt-3"></div>`;
+    const q = document.getElementById('contentMgrSearch');
+    if (q) q.addEventListener('input', () => {
+        const v = q.value.trim().toLowerCase();
+        document.querySelectorAll('.content-mgr-row').forEach(r => r.style.display = r.dataset.title.includes(v) ? '' : 'none');
+    });
+};
+window.contentMgrAdd = async function() {
+    const title = prompt("عنوان العنصر الجديد:");
+    if (!title) return;
+    db[contentMgrKey].unshift({ id: "item_" + Date.now(), title });
+    await persistState("إضافة عنصر", contentMgrKey, title);
+    renderContentManager();
+};
+window.contentMgrEdit = function(i) {
+    const box = document.getElementById('contentMgrEditor');
+    box.innerHTML = `<div class="border-2 border-judicial-gold rounded-xl p-3 bg-amber-50 space-y-2">
+      <b>تعديل العنصر كاملاً (كل الحقول):</b>
+      <textarea id="contentMgrJson" rows="14" class="w-full border rounded p-2 font-mono text-[11px]" dir="ltr">${escapeHTML(JSON.stringify(db[contentMgrKey][i], null, 2))}</textarea>
+      <button type="button" onclick="contentMgrSave(${i})" class="bg-judicial-900 text-judicial-gold px-4 py-2 rounded font-bold cursor-pointer">حفظ التعديل</button></div>`;
+    box.scrollIntoView({ behavior: "smooth" });
+};
+window.contentMgrSave = async function(i) {
+    try {
+        db[contentMgrKey][i] = JSON.parse(document.getElementById('contentMgrJson').value);
+        await persistState("تعديل عنصر", contentMgrKey, String(i));
+        renderContentManager();
+        alert("تم حفظ التعديل.");
+    } catch(e) { alert("النص غير صالح، راجع الأقواس والفواصل."); }
+};
+window.contentMgrDelete = async function(i) {
+    if (!confirm("حذف هذا العنصر نهائياً؟")) return;
+    db[contentMgrKey].splice(i, 1);
+    await persistState("حذف عنصر", contentMgrKey, String(i));
+    renderContentManager();
+};
+window.contentMgrMove = async function(i, dir) {
+    const j = i + dir;
+    if (j < 0 || j >= db[contentMgrKey].length) return;
+    [db[contentMgrKey][i], db[contentMgrKey][j]] = [db[contentMgrKey][j], db[contentMgrKey][i]];
+    await persistState("ترتيب عنصر", contentMgrKey, String(i));
+    renderContentManager();
+};
+window.contentMgrTransfer = async function(i, target) {
+    if (!target || !confirm("نقل العنصر إلى القسم المختار؟")) return;
+    const [item] = db[contentMgrKey].splice(i, 1);
+    if (!Array.isArray(db[target])) db[target] = [];
+    db[target].unshift(item);
+    await persistState("نقل عنصر", contentMgrKey + " -> " + target, item?.title || "");
+    renderContentManager();
+};
