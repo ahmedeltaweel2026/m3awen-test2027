@@ -1315,6 +1315,39 @@ window.submitMemberLogin = async function() {
     refreshAllUI();
 };
 
+window.requestAdminCode = async function() {
+    const email = document.getElementById('admin_setup_email')?.value.trim().toLowerCase();
+    if (!email) return alert("اكتب إيميل الأدمن.");
+    const r = await fetch('/api/admin-login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'request', email }) });
+    const d = await r.json().catch(() => ({}));
+    alert(d.ok ? "تم إرسال كود الدخول إلى إيميلك، صالح 10 دقائق." : (d.error || "تعذر إرسال الكود."));
+};
+window.setAdminPassword = async function() {
+    const email = document.getElementById('admin_setup_email')?.value.trim().toLowerCase();
+    const code = document.getElementById('admin_setup_code')?.value.trim();
+    const username = document.getElementById('admin_login_username')?.value.trim().toLowerCase();
+    const password = document.getElementById('admin_login_password')?.value;
+    if (!email || !code || !username || !password) return alert("اكتب الإيميل والكود واسم المستخدم وكلمة السر.");
+    const r = await fetch('/api/admin-login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'set-password', email, code, username, password }) });
+    const d = await r.json().catch(() => ({}));
+    alert(d.ok ? "تم حفظ اسم مستخدم الأدمن وكلمة السر. ادخل بيهم دلوقتي." : (d.error || "تعذر الحفظ."));
+};
+window.adminUsernameLogin = async function() {
+    const username = document.getElementById('admin_login_username')?.value.trim().toLowerCase();
+    const password = document.getElementById('admin_login_password')?.value;
+    if (!username || !password) return alert("اكتب اسم مستخدم الأدمن وكلمة السر.");
+    const r = await fetch('/api/admin-login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'login', username, password }) });
+    const d = await r.json().catch(() => ({}));
+    if (!d.ok) return alert(d.error || "بيانات الأدمن غير صحيحة.");
+    const f = db.members.find(m => m.role === 'super_admin');
+    if (!f) return alert("تعذر العثور على حساب الأدمن.");
+    currentUser = f;
+    sessionStorage.setItem("moawen_v12_uid", f.id);
+    toggleModal('memberAuthModal');
+    refreshAllUI();
+    alert("مرحباً بمعاليكم، تم دخول الأدمن بنجاح.");
+};
+
 window.submitMemberRegister = async function() {
     const name = document.getElementById('reg_name')?.value.trim();
     const title = document.getElementById('reg_title')?.value.trim();
