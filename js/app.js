@@ -1799,10 +1799,10 @@ window.renderContentManager = function(key) {
     const box = document.getElementById('adm-content');
     if (!box) return;
     const items = Array.isArray(db[contentMgrKey]) ? db[contentMgrKey] : [];
-    const titleOf = x => x?.title || x?.name || x?.label || x?.qayd || x?.id || "بدون عنوان";
+    const titleOf = x => x?.name || x?.title || x?.label || x?.qayd || x?.id || "بدون عنوان";
     box.innerHTML = `
       <div class="flex flex-wrap gap-1.5 mb-3">${CONTENT_COLLECTIONS.map(([k,t]) =>
-        `<button type="button" onclick="renderContentManager('${k}')" class="px-2.5 py-1.5 rounded border font-bold cursor-pointer ${k===contentMgrKey?'bg-judicial-900 text-judicial-gold':'bg-white'}">${t} (${(db[k]||[]).length})</button>`).join("")}</div>
+        `<button type="button" onclick="renderContentManager('${k}')" class="px-2.5 py-1.5 rounded border font-bold cursor-pointer ${k===contentMgrKey?'bg-judicial-900 text-judicial-gold':'bg-white'}">${t} (${Array.isArray(db[k]) ? db[k].length : Object.keys(db[k]||{}).length})</button>`).join("")}</div>
       <div class="flex gap-2 mb-3">
         <input id="contentMgrSearch" placeholder="ابحث بالعنوان..." class="flex-1 border rounded p-2" oninput="renderContentManager()">
         <button type="button" onclick="contentMgrAdd()" class="bg-emerald-600 text-white px-4 py-2 rounded font-bold cursor-pointer">+ إضافة عنصر</button>
