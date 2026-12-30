@@ -10,14 +10,14 @@ document.addEventListener('keydown', e => {
     }
 });
 
-// بيانات الاتصال بقاعدتك التجريبية الجديدة (m3awen-gemini-test)
+// بيانات الاتصال بقاعدة نسخة الاختبار والتطوير المنفصلة (m3awen-2027-new-ai)
 export const firebaseConfig = {
-    apiKey: "AIzaSyAhw6TdEvfcLLIlkk5_6H52jotZTJAHTSg",
-    authDomain: "m3awen-gemini-test.firebaseapp.com",
-    projectId: "m3awen-gemini-test",
-    storageBucket: "m3awen-gemini-test.firebasestorage.app",
-    messagingSenderId: "778904506431",
-    appId: "1:778904506431:web:8b30044afab818f430a88a"
+    apiKey: "AIzaSyDvqj1ars-RPreWd54ToSjOxa3VjjTwL0Q",
+    authDomain: "m3awen-2027-new-ai.firebaseapp.com",
+    projectId: "m3awen-2027-new-ai",
+    storageBucket: "m3awen-2027-new-ai.firebasestorage.app",
+    messagingSenderId: "804849001487",
+    appId: "1:804849001487:web:7a281fea8ae61eccffef7a"
 };
 
 export const app = initializeApp(firebaseConfig);
